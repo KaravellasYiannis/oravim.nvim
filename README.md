@@ -13,7 +13,7 @@ Oracle-only Neovim plugin that runs SQL through `sqlplus`, has a builtin schema 
 ## Developer Notes
 You can also use Oravim just for PL/SQL or query development without the UI: connect with `:OraConnect`, close the drawer, and keep the buffer open to use omnifunc or blink.cmp completions.
 
-You may also want the companion blink.cmp source for PL/SQL keyword completion: https://github.com/pompos02/blink-cmp-plsql.nvim
+You may also want the companion blink.cmp source for PL/SQL keyword completion: https://github.com/KaravellasYiannis/blink-cmp-plsql.nvim
 ## UI
 
 ![Oravim screenshot](media/screenshot.png)
@@ -30,7 +30,7 @@ Video showcasing completions, querying and general workflow: [oravimdemo1.mp4](m
 ### lazy.nvim
 ```lua
 {
-    "popmpos02/oravim",
+    "KaravellasYiannis/oravim.nvim",
     config = function()
         require("oravim").setup({
             -- optional configuration (see below)
@@ -42,7 +42,7 @@ Video showcasing completions, querying and general workflow: [oravimdemo1.mp4](m
 ### packer.nvim
 ```lua
 use({
-    "popmpos02/oravim",
+    "KaravellasYiannis/oravim.nvim",
     config = function()
         require("oravim").setup({
             -- optional configuration (see below)
