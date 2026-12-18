@@ -2,6 +2,8 @@
 
 Oracle-only Neovim plugin that runs SQL through `sqlplus`, has a builtin schema aware completion engine, shows results in a split, and browses the current schema from a lightweight drawer.
 
+https://github.com/user-attachments/assets/e5bc309a-9ef2-4828-a4c0-2c57ae1f611c
+
 ## Features
 - Drawer UI for schema, objects, buffers e.t.c
 - Omnifunc/blink.cmp completion for tables, views, columns, packages, functions and members 
@@ -17,8 +19,6 @@ You may also want the companion blink.cmp source for PL/SQL keyword completion: 
 ## UI
 
 ![Oravim screenshot](media/screenshot.png)
-
-Video showcasing completions, querying and general workflow: [oravimdemo1.mp4](media/oravimdemo1.mp4)
 
 ## Requirements
 - Neovim 0.10+ 
@@ -75,6 +75,10 @@ use({
 ```vim
 <F8> (in visual mode)
 ```
+
+## Live Demo
+
+Real Neovim session showcasing completions, querying, and general workflow: [oravimdemo1.mp4](media/oravimdemo1.mp4)
 
 ## Usage
 
