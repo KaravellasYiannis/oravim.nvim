@@ -441,7 +441,7 @@ function M.delete_buffer(db, path)
 end
 
 ---Execute SQL from a buffer or selection.
----@param opts { buf?: integer, selection?: boolean, pretty_result?: boolean }
+---@param opts { buf?: integer, selection?: boolean }
 function M.execute(opts)
     ensure_ctx()
     local buf = opts.buf or vim.api.nvim_get_current_buf()
@@ -469,19 +469,23 @@ function M.execute(opts)
             ctx.notify(err_sql or "No SQL to run", vim.log.levels.ERROR)
             return
         end
-        ctx.results.loading("Executing query...")
+        local use_grid = ctx.config.results and ctx.config.results.grid and ctx.config.results.grid.enabled ~= false
+        local db = ctx.state.current
+        ctx.results.loading()
         local start = vim.uv.hrtime()
         runner.run(conn, sql, function(ok, out, err_out)
             local duration = (vim.uv.hrtime() - start) / 1e9
-            local res = {
+            ctx.results.show({
                 ok = ok,
                 stdout = out,
                 stderr = err_out,
-                message = ok and out or (err_out ~= "" and err_out or out),
                 duration = duration,
-            }
-            ctx.results.show(res)
-        end, { pretty_result = opts.pretty_result })
+                grid = use_grid,
+                sql = sql,
+                conn = conn,
+                schema_owner = db and db.schema_owner or nil,
+            })
+        end, { csv = use_grid })
     end)
 end
 

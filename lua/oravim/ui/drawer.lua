@@ -878,11 +878,15 @@ local function open_buffer()
     vim.bo[buf].filetype = "oravimui"
     vim.bo[buf].modifiable = false
     vim.bo[buf].buflisted = false
-    vim.wo[win].number = false
-    vim.wo[win].relativenumber = false
-    vim.wo[win].wrap = false
-    vim.wo[win].signcolumn = "no"
-    vim.wo[win].cursorline = true
+    for name, value in pairs({
+        number = false,
+        relativenumber = false,
+        wrap = false,
+        signcolumn = "no",
+        cursorline = true,
+    }) do
+        vim.api.nvim_set_option_value(name, value, { win = win, scope = "local" })
+    end
 
     vim.keymap.set("n", "<CR>", handle_enter, { buffer = buf, silent = true })
     vim.keymap.set("n", "o", handle_enter, { buffer = buf, silent = true })

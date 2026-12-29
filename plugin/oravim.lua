@@ -1,30 +1,15 @@
----Neovim plugin entry for keymaps and commands.
+---Neovim plugin entry for user commands.
 ---@module oravim.plugin
 local oravim = require("oravim")
 local query = require("oravim.query")
 
-
--- global keymaps
-vim.keymap.set("v", "<F8>", function()
-    oravim.run({ selection = true })
-end, { desc = "Oravim: run selection", silent = true })
-
-vim.keymap.set("n", "<F8>", function()
-    oravim.run()
-end, { desc = "Oravim: run", silent = true })
-
-vim.keymap.set("v", "<space>pp", function()
-    oravim.run({ selection = true, pretty_result = true })
-end, { desc = "Oravim: run selection (pretty)", silent = true })
-
-vim.keymap.set("n", "<space>pp", function()
-    oravim.run({ pretty_result = true })
-end, { desc = "Oravim: run (pretty)", silent = true })
-
--- Commands
 vim.api.nvim_create_user_command("OraConnect", function(opts)
-    oravim.connect(opts.args)
-end, { nargs = 1, desc = "Connect to Oracle (sqlplus connection string)" })
+    if opts.args == "" then
+        oravim.select_connection()
+    else
+        oravim.connect(opts.args)
+    end
+end, { nargs = "?", desc = "Connect to Oracle, or pick a configured connection" })
 
 vim.api.nvim_create_user_command("OraToggle", function()
     oravim.toggle_ui()

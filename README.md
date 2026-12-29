@@ -1,29 +1,33 @@
 # oravim
 
-Oracle-only Neovim plugin that runs SQL through `sqlplus`, has a builtin schema aware completion engine, shows results in a split, and browses the current schema from a lightweight drawer.
+Oracle-only Neovim plugin that runs SQL through `sqlplus`, renders results in an interactive aligned grid, has a built-in schema-aware completion engine, and browses the current schema from a lightweight drawer.
 
 https://github.com/user-attachments/assets/e5bc309a-9ef2-4828-a4c0-2c57ae1f611c
 
 ## Features
-- Drawer UI for schema, objects, buffers e.t.c
-- Omnifunc/blink.cmp completion for tables, views, columns, packages, functions and members 
-- View function/procedure/type specs and bodies from the drawer
+- Interactive results grid powered by `sqlplus` CSV output (aligned columns, right-aligned numbers, `∅` NULLs, sticky `winbar` header, multi-result & `DESC` support, sorting, vertical row preview, TSV yank)
+- Connection picker via `:OraConnect` (with optional configured connections supporting functions for secrets)
+- Drawer UI for schema objects, open buffers, and saved queries
+- Omnifunc / `blink.cmp` completion for tables, views, columns, packages, functions, and members
+- Missing semicolon diagnostics in SQL/PLSQL buffers
+- View function/procedure/package/type specs and bodies from the drawer
 - Run full buffer or visual selection
-- Query templates for new buffers and table-centric queries
-- Saved query files with rename/delete from the drawer
+- `:checkhealth oravim` for verifying Neovim and `sqlplus` setup
 
 ## Developer Notes
-You can also use Oravim just for PL/SQL or query development without the UI: connect with `:OraConnect`, close the drawer, and keep the buffer open to use omnifunc or blink.cmp completions.
+You can also use Oravim just for PL/SQL or query development without the UI: connect with `:OraConnect`, close the drawer, and keep the buffer open to use omnifunc or `blink.cmp` completions.
 
-You may also want the companion blink.cmp source for PL/SQL keyword completion: https://github.com/KaravellasYiannis/blink-cmp-plsql.nvim
+You may also want the companion `blink.cmp` source for PL/SQL keyword completion: https://github.com/KaravellasYiannis/blink-cmp-plsql.nvim
+
 ## UI
 
 ![Oravim screenshot](media/screenshot.png)
 
 ## Requirements
-- Neovim 0.10+ 
-- Oracle `sqlplus` available on your PATH
-- Oracle `sqlcl` available on your PATH for pretty output (`pretty_result`)
+- Neovim 0.10+
+- Oracle `sqlplus` 12.2+ available on your PATH (older versions work with `results.grid.enabled = false`)
+
+Run `:checkhealth oravim` to verify your setup.
 
 ## Installation
 
@@ -31,11 +35,19 @@ You may also want the companion blink.cmp source for PL/SQL keyword completion: 
 ```lua
 {
     "KaravellasYiannis/oravim.nvim",
-    config = function()
-        require("oravim").setup({
-            -- optional configuration (see below)
-        })
-    end,
+    cmd = { "OraConnect", "OraToggle", "OraSave", "OraResultsSave" },
+    keys = {
+        { "<F8>", function() require("oravim").run() end, desc = "Oravim: run buffer" },
+        { "<F8>", function() require("oravim").run({ selection = true }) end, mode = "x", desc = "Oravim: run selection" },
+        { "<leader>oc", "<cmd>OraConnect<cr>", desc = "Oravim: connect" },
+        { "<leader>ot", "<cmd>OraToggle<cr>", desc = "Oravim: toggle drawer" },
+    },
+    opts = {
+        connections = {
+            -- A function keeps passwords out of your dotfiles
+            { name = "dev", url = function() return vim.env.ORA_DEV_URL or "" end },
+        },
+    },
 }
 ```
 
@@ -55,8 +67,9 @@ use({
 1. Start Neovim, then connect:
 
 ```vim
-:OraConnect user/password@host
+:OraConnect user/password@host:1521/service
 ```
+Or run `:OraConnect` with no arguments to choose from `connections` (or type a connection string).
 
 2. Toggle the drawer:
 
@@ -64,17 +77,7 @@ use({
 :OraToggle
 ```
 
-3. Open a query buffer from the drawer, write SQL, then run:
-
-```vim
-<F8>
-```
-
-4. To run only a visual selection:
-
-```vim
-<F8> (in visual mode)
-```
+3. Open a query buffer from the drawer, write SQL, and run it via your mapped key (or `:lua require("oravim").run()`).
 
 ## Live Demo
 
@@ -83,42 +86,35 @@ Real Neovim session showcasing completions, querying, and general workflow: [ora
 ## Usage
 
 ### Commands
-- `:OraConnect {sqlplus-connection-string}`: connect to Oracle (example: `user/password@host`)
+- `:OraConnect [connection-string]`: connect to Oracle directly, or open the connection picker / prompt when omitted
 - `:OraToggle`: open/close the drawer with schema objects and saved queries
 - `:OraSave`: save the current query buffer into your saved queries list
+- `:OraResultsSave`: save the current results buffer to a temp file and open it in a new tab
 
-### Default keymaps
-These are defined by the plugin and can be overridden in your config.
-
-- **Normal mode:** `<F8>` runs the current buffer
-- **Visual mode:** `<F8>` runs the selection
-- **Normal mode:** `<space>pp` runs with pretty output `[EXPERIMENTAL]` ⚠️
-- **Visual mode:** `<space>pp` runs the selection with pretty output `[EXPERIMENTAL]` ⚠️
-
-To override them, delete the defaults and set your own after the plugin loads:
+### Keymaps
+Oravim does not register global keymaps by default. Map `require("oravim").run()` and `require("oravim").run({ selection = true })` to your preferred keys:
 
 ```lua
-vim.keymap.del("n", "<F8>")
-vim.keymap.del("v", "<F8>")
-vim.keymap.del("n", "<space>pp")
-vim.keymap.del("v", "<space>pp")
-
-vim.keymap.set("n", "<leader>or", function()
+vim.keymap.set("n", "<F8>", function()
     require("oravim").run()
 end, { desc = "Oravim: run" })
 
-vim.keymap.set("v", "<leader>or", function()
+vim.keymap.set("x", "<F8>", function()
     require("oravim").run({ selection = true })
 end, { desc = "Oravim: run selection" })
-
-vim.keymap.set("n", "<leader>op", function()
-    require("oravim").run({ pretty_result = true })
-end, { desc = "Oravim: run (pretty)" })
-
-vim.keymap.set("v", "<leader>op", function()
-    require("oravim").run({ selection = true, pretty_result = true })
-end, { desc = "Oravim: run selection (pretty)" })
 ```
+
+Query buffers also provide `<Plug>(OravimExecuteQuery)` in normal and visual modes.
+
+### Results window controls (grid mode)
+- `w` / `b`: next / previous column
+- `]]` / `[[`: next / previous result table
+- `<CR>`: show row vertically (`]r` / `[r` to step rows)
+- `K`: show column metadata (type, nullability, Oracle comment) and full cell value in a floating window
+- `gs`: sort by column (ascending → descending → original)
+- `za`: expand or shrink current column width
+- `yc` / `yr` / `yA`: yank cell / row / entire table as TSV
+- `q` / `g?`: close / help
 
 ### Drawer controls
 - `<CR>` / `o`: open or toggle the focused item
@@ -131,7 +127,6 @@ end, { desc = "Oravim: run selection (pretty)" })
 ## Completion
 Oravim sets `omnifunc` for the configured `query.filetype`.
 
-
 ### Native omnifunc
 ```lua
 vim.bo.omnifunc = "v:lua.require'oravim.completion'.omnifunc"
@@ -141,19 +136,17 @@ vim.bo.omnifunc = "v:lua.require'oravim.completion'.omnifunc"
 ```lua
 require("blink.cmp").setup({
     sources = {
-
         per_filetype = {
-            sql = { "oravim", "buffer"},
-            plsql = { "oravim", "buffer"},
-
-            providers = {
-                oravim = {
-                    name = "oravim",
-                    module = "oravim.blink",
-                },
+            sql = { "oravim", "buffer" },
+            plsql = { "oravim", "buffer" },
+        },
+        providers = {
+            oravim = {
+                name = "oravim",
+                module = "oravim.blink",
             },
         },
-    }
+    },
 })
 ```
 
@@ -162,26 +155,41 @@ require("blink.cmp").setup({
 ```lua
 require("oravim").setup({
     cli = "sqlplus",
+    connections = {
+        -- { name = "dev", url = "user/pass@host:1521/service" },
+        -- { name = "prod", url = function() return vim.env.ORA_PROD_URL end },
+    },
     drawer = {
         width = 40,
         position = "left", -- "left" or "right"
     },
     use_nerd_fonts = true,
-    max_completion_items = 5000,
+    max_completion_items = 500,
     query = {
         filetype = "plsql",
+        check_semicolon = true, -- show diagnostics for statements missing ';'
         default = "SELECT * FROM {table};",
         new_query = "",
         execute_on_save = false,
         tmp_dir = "/tmp/oravim",
+        tmp_saved_dir = "/tmp/oravim/saved",
         saved_dir = vim.fn.stdpath("data") .. "/oravim/saved_queries",
     },
     results = {
-        pinned_header = true,
         focus_on_execute = false,
-    }
+        grid = {
+            enabled = true, -- false: raw sqlplus output
+            null = "∅",
+            max_col_width = 40,
+            max_rows = 1000,
+            auto_height = 0.45, -- max share of screen height, or false
+        },
+    },
 })
 ```
+
+Highlight groups: `OravimGridHeader`, `OravimGridBorder`, `OravimGridNull`, `OravimGridNumber`, `OravimGridFooter`, `OravimGridOk`, `OravimGridError`.
+
 ## Data locations
 - Temporary query buffers: `query.tmp_dir` (default: `/tmp/oravim`)
 - Saved queries: `query.saved_dir` (default: `stdpath('data')/oravim/saved_queries`)
@@ -189,8 +197,9 @@ require("oravim").setup({
 ## Behavior notes
 - The plugin extracts the schema owner from the connection string (the username before `/`).
 - Only the current schema owner is shown in the drawer.
-- Pretty output is experimental and may truncate or format differently depending on the query.
+- `SP2-0158: unknown SET option` means your `sqlplus` is older than 12.2. Upgrade it or set `results.grid.enabled = false`.
 
 ## Troubleshooting
-- `sqlplus not found on PATH`: install Oracle client tools or set `cli` to the full path.
+- `sqlplus not found on PATH`: install Oracle Instant Client or set `cli` to the full path.
+- Run `:checkhealth oravim` for diagnostics.
 - No completion items: connect first with `:OraConnect`, then open a buffer with the configured filetype.
