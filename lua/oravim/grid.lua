@@ -237,7 +237,9 @@ local function clip(text, max)
 end
 
 local function render_table(tbl, lines, marks)
-  local ncols, shown, widths, heads, cells = #tbl.names, math.min(#tbl.rows, opts.max_rows), {}, {}, {}
+  local ncols = #tbl.names
+  local shown = tbl.all_rows and #tbl.rows or math.min(#tbl.rows, opts.max_rows)
+  local widths, heads, cells = {}, {}, {}
   for c = 1, ncols do
     local max = tbl.wide[c] and math.huge or opts.max_col_width
     local h = clip(tbl.names[c], max)
@@ -283,7 +285,7 @@ local function render_table(tbl, lines, marks)
     add(cells[r], tbl.rows[tbl.order[r]])
   end
   tbl.last_line = #lines
-  local footer = shown < #tbl.rows and string.format(" showing %d of %d rows (results.grid.max_rows)", shown, #tbl.rows)
+  local footer = shown < #tbl.rows and string.format(" showing %d of %d rows (zA to show all)", shown, #tbl.rows)
     or string.format(" %d row%s", #tbl.rows, #tbl.rows == 1 and "" or "s")
   lines[#lines + 1], marks[#marks + 1] = footer, { #lines, 0, #footer, "OravimGridFooter" }
 end
@@ -387,6 +389,24 @@ local function toggle_width()
   if tbl then
     tbl.wide[c] = not tbl.wide[c]
     redraw_at(tbl, c, fn.line("."))
+  end
+end
+
+local function toggle_all_rows()
+  local tbl, _, c = locate()
+  local lnum = fn.line(".")
+  if not tbl then
+    local st = states[api.nvim_get_current_buf()]
+    for _, b in ipairs(st and st.blocks or {}) do
+      if b.kind == "table" and lnum == b.last_line + 1 then
+        tbl, c = b, 1
+        break
+      end
+    end
+  end
+  if tbl and #tbl.rows > opts.max_rows then
+    tbl.all_rows = not tbl.all_rows
+    redraw_at(tbl, c, lnum)
   end
 end
 
@@ -580,6 +600,7 @@ local keys = {
   { "K", show_cell, nil, "Show column info & full cell" },
   { "gs", toggle_sort, nil, "Sort by column" },
   { "za", toggle_width, nil, "Expand / shrink column" },
+  { "zA", toggle_all_rows, nil, "Show all / cap rows" },
   { "yc", yank_kind, "cell", "Yank cell" },
   { "yr", yank_kind, "row", "Yank row (TSV)" },
   { "yA", yank_kind, "table", "Yank whole result (TSV)" },

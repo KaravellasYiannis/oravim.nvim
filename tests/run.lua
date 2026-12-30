@@ -197,6 +197,32 @@ test("grid: renders into buffer with NULL symbol, summary winbar, and error hand
     vim.api.nvim_buf_delete(buf, { force = true })
 end)
 
+test("grid: zA toggles showing all rows when capped by max_rows", function()
+    grid.setup({ max_rows = 2 })
+    local buf = vim.api.nvim_create_buf(false, true)
+    local win = vim.api.nvim_get_current_win()
+    vim.api.nvim_win_set_buf(win, buf)
+    grid.show(buf, win, {
+        ok = true,
+        stdout = '"ID"\n1\n2\n3\n4\n\n4 rows selected.\n',
+        stderr = "",
+        duration = 0.01,
+    })
+    local lines = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
+    truthy(lines[#lines]:find("showing 2 of 4 rows", 1, true), "expected truncated footer: " .. lines[#lines])
+
+    vim.api.nvim_feedkeys("zA", "mx", false)
+    lines = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
+    truthy(lines[#lines]:find("4 rows", 1, true) and not lines[#lines]:find("showing", 1, true), "zA did not expand rows: " .. lines[#lines])
+
+    vim.api.nvim_feedkeys("zA", "mx", false)
+    lines = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
+    truthy(lines[#lines]:find("showing 2 of 4 rows", 1, true), "zA did not collapse rows: " .. lines[#lines])
+
+    vim.api.nvim_buf_delete(buf, { force = true })
+    grid.setup({ max_rows = 100 })
+end)
+
 -- ============================================================================
 -- 4. Connections picker & healthcheck
 -- ============================================================================
