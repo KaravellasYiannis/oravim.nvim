@@ -520,10 +520,33 @@ local function show_cell()
       lines[1], marks[1] = "Loading column info...", { 0, 0, 22, "OravimGridFooter" }
     else
       for _, info in ipairs(matches) do
+        local name = info.table .. "." .. info.column
         local ntag = info.nullable and "NULL" or "NOT NULL"
-        local hdr = string.format("%s.%s  %s  %s", info.table, info.column, info.type, ntag)
-        lines[#lines + 1], marks[#marks + 1] = hdr, { #lines, 0, #hdr, "OravimGridHeader" }
-        for _, cl in ipairs(info.comment ~= "" and vim.split(info.comment, "\n", { plain = true }) or {}) do
+        local lnum = #lines
+        lines[lnum + 1] = name .. "  " .. info.type .. "  " .. ntag
+        marks[#marks + 1] = { lnum, 0, #name, "OravimGridHeader" }
+        marks[#marks + 1] = { lnum, #name + 2, #name + 2 + #info.type, "OravimGridNumber" }
+        marks[#marks + 1] = {
+          lnum,
+          #name + 4 + #info.type,
+          #lines[lnum + 1],
+          info.nullable and "OravimGridNull" or "OravimGridError",
+        }
+        for _, field in ipairs({
+          { "Default:     ", info.default, "OravimGridNumber" },
+          { "Constraints: ", info.constraints, "OravimGridOk" },
+          { "Indexes:     ", info.indexes, nil },
+        }) do
+          if field[2] and field[2] ~= "" then
+            local fl = #lines
+            lines[fl + 1] = field[1] .. field[2]
+            marks[#marks + 1] = { fl, 0, #field[1], "OravimGridFooter" }
+            if field[3] then marks[#marks + 1] = { fl, #field[1], #lines[fl + 1], field[3] } end
+          end
+        end
+        for _, cl in
+          ipairs(info.comment and info.comment ~= "" and vim.split(info.comment, "\n", { plain = true }) or {})
+        do
           lines[#lines + 1], marks[#marks + 1] = cl, { #lines, 0, #cl, "OravimGridFooter" }
         end
       end
@@ -532,6 +555,7 @@ local function show_cell()
       if #lines > 0 then
         lines[#lines + 1], marks[#marks + 1] = string.rep("─", 32), { #lines, 0, 96, "OravimGridBorder" }
       end
+      if raw == "" then marks[#marks + 1] = { #lines, 0, #cell_lines[1], "OravimGridNull" } end
       vim.list_extend(lines, cell_lines)
     elseif #lines == 0 then
       lines[1], marks[1] = "(no column metadata found)", { 0, 0, 26, "OravimGridFooter" }

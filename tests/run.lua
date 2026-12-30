@@ -223,6 +223,53 @@ test("grid: zA toggles showing all rows when capped by max_rows", function()
     grid.setup({ max_rows = 100 })
 end)
 
+test("grid: K float renders column metadata (default, constraints, indexes, comment) and highlights", function()
+    local schema = require("oravim.schema")
+    local orig = schema.list_column_details
+    schema.list_column_details = function(_, _, _, cb)
+        cb({
+            EMP = {
+                DEPT_ID = {
+                    table = "EMP",
+                    column = "DEPT_ID",
+                    type = "NUMBER(10)",
+                    nullable = false,
+                    default = "10",
+                    constraints = "FK -> DEPT.ID (FK_EMP_DEPT)",
+                    indexes = "IDX_EMP_DEPT",
+                    comment = "Department foreign key",
+                },
+            },
+        })
+    end
+
+    local buf = vim.api.nvim_create_buf(false, true)
+    local win = vim.api.nvim_get_current_win()
+    vim.api.nvim_win_set_buf(win, buf)
+    grid.show(buf, win, {
+        ok = true,
+        stdout = '"DEPT_ID"\n10\n\n1 row selected.\n',
+        stderr = "",
+        duration = 0.01,
+        sql = "SELECT dept_id FROM emp;",
+        conn = { conn_string = "mock_k_test" },
+        schema_owner = "HR",
+    })
+    vim.api.nvim_feedkeys("K", "mx", false)
+    local fbuf = vim.api.nvim_get_current_buf()
+    local text = table.concat(vim.api.nvim_buf_get_lines(fbuf, 0, -1, false), "\n")
+    truthy(text:find("EMP.DEPT_ID  NUMBER(10)  NOT NULL", 1, true), "header missing:\n" .. text)
+    truthy(text:find("Default:     10", 1, true), "default missing:\n" .. text)
+    truthy(text:find("Constraints: FK -> DEPT.ID (FK_EMP_DEPT)", 1, true), "constraints missing:\n" .. text)
+    truthy(text:find("Indexes:     IDX_EMP_DEPT", 1, true), "indexes missing:\n" .. text)
+    truthy(text:find("Department foreign key", 1, true), "comment missing:\n" .. text)
+    truthy(text:find("10", 1, true), "cell value missing:\n" .. text)
+
+    vim.cmd("close")
+    vim.api.nvim_buf_delete(buf, { force = true })
+    schema.list_column_details = orig
+end)
+
 -- ============================================================================
 -- 4. Connections picker & healthcheck
 -- ============================================================================

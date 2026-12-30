@@ -110,7 +110,7 @@ Query buffers also provide `<Plug>(OravimExecuteQuery)` in normal and visual mod
 - `w` / `b`: next / previous column
 - `]]` / `[[`: next / previous result table
 - `<CR>`: show row vertically (`]r` / `[r` to step rows)
-- `K`: show column metadata (type, nullability, Oracle comment) and full cell value in a floating window
+- `K`: show column metadata (type, nullability, default, constraints, indexes, comment) and full cell value in a floating window
 - `gs`: sort by column (ascending → descending → original)
 - `za`: expand or shrink current column width
 - `zA`: show all rows / re-apply `results.grid.max_rows` cap

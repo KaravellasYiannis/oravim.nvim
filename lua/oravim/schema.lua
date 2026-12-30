@@ -124,7 +124,23 @@ function M.list_column_details(conn, owner, table_names, cb)
     return quote(n:upper())
   end, table_names)
   local sql = string.format(
-    "SELECT c.table_name, c.column_name, c.data_type, c.data_length, c.data_precision, c.data_scale, c.nullable, m.comments"
+    "SELECT c.table_name, c.column_name, c.data_type, c.data_length, c.data_precision, c.data_scale, c.nullable, m.comments,"
+      .. " (SELECT LISTAGG("
+      .. " CASE con.constraint_type"
+      .. " WHEN 'P' THEN 'PK (' || con.constraint_name || ')'"
+      .. " WHEN 'U' THEN 'UNIQUE (' || con.constraint_name || ')'"
+      .. " WHEN 'R' THEN 'FK -> ' || NVL2(rcc.table_name, rcc.table_name || '.' || rcc.column_name, con.r_constraint_name) || ' (' || con.constraint_name || ')'"
+      .. " WHEN 'C' THEN 'CHECK (' || con.constraint_name || ')' END,"
+      .. " '; ' ON OVERFLOW TRUNCATE '...') WITHIN GROUP (ORDER BY DECODE(con.constraint_type, 'P', 1, 'R', 2, 'U', 3, 4), con.constraint_name)"
+      .. " FROM all_cons_columns cc JOIN all_constraints con ON con.owner = cc.owner AND con.constraint_name = cc.constraint_name"
+      .. " LEFT JOIN all_cons_columns rcc ON con.constraint_type = 'R' AND rcc.owner = con.r_owner AND rcc.constraint_name = con.r_constraint_name AND rcc.position = cc.position"
+      .. " WHERE cc.owner = c.owner AND cc.table_name = c.table_name AND cc.column_name = c.column_name"
+      .. " AND (con.constraint_type IN ('P', 'R', 'U') OR (con.constraint_type = 'C' AND con.generated = 'USER NAME'))),"
+      .. " (SELECT LISTAGG(ic.index_name || CASE WHEN ix.uniqueness = 'UNIQUE' THEN ' (UNIQUE)' ELSE '' END,"
+      .. " ', ' ON OVERFLOW TRUNCATE '...') WITHIN GROUP (ORDER BY ic.index_name)"
+      .. " FROM all_ind_columns ic JOIN all_indexes ix ON ix.owner = ic.index_owner AND ix.index_name = ic.index_name"
+      .. " WHERE ic.table_owner = c.owner AND ic.table_name = c.table_name AND ic.column_name = c.column_name),"
+      .. " c.data_default"
       .. " FROM all_tab_columns c LEFT JOIN all_col_comments m"
       .. " ON m.owner = c.owner AND m.table_name = c.table_name AND m.column_name = c.column_name"
       .. " WHERE c.owner = %s AND c.table_name IN (%s) ORDER BY c.table_name, c.column_id;",
@@ -151,6 +167,9 @@ function M.list_column_details(conn, owner, table_names, cb)
             type = format_type(c(3), c(4), c(5), c(6)),
             nullable = (row[7] and row[7].text or "Y") ~= "N",
             comment = c(8),
+            constraints = c(9),
+            indexes = c(10),
+            default = vim.trim(c(11)),
           }
         end
       end
